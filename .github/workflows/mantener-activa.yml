@@ -1,0 +1,14 @@
+name: Mantener MOORIA activa
+on:
+  schedule:
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar Supabase
+        run: |
+          curl -s -o /dev/null -w "Respuesta: %{http_code}\n" \
+            "https://lymwevvzdtkntfdgdueq.supabase.co/rest/v1/docs?select=id&limit=1" \
+            -H "apikey: sb_publishable_aU_bXq2JYZf3eiYrnmiOUg_PeIVCWn5"
