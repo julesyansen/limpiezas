@@ -1262,7 +1262,7 @@ if(a==="pv_done"){var y=st.pv[id];if(!y)return;var c=JSON.parse(JSON.stringify(y
 if(a==="pv_tix"){var z=st.pv[id];if(!z)return;var u=z.u||"General";put("tickets","pvt"+Date.now()+Math.random().toString(36).slice(2,4),{unit:u,t:"Preventiva: "+z.t,d:z.u?"":"Aplica a todos los departamentos",prio:"media",est:"abierto",bloq:false,ts:iso(),por:myWho(),origen:"preventiva"});toast("Ticket creado en Mantención.");return}
 if(a==="pv_del"){if(armed==="pv"+id){armed=null;rm("preventivas",id);toast("Tarea eliminada.")}else{armed="pv"+id;renderPv()}return}}
 /* ---------- Respaldo ---------- */
-var VERSION="102",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
+var VERSION="103",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
 function bkOld(){var l=lsGet("mooria_backup_last",0);return!l||Date.now()-l>30*864e5}
 function bkDl(txt,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},800)}
 function doBackup(){if(!db||!admin)return;toast("Preparando respaldo…");
@@ -2207,7 +2207,7 @@ document.addEventListener("toggle",function(e){var d=e.target;if(d&&d.getAttribu
 /* ---- Inventario de textiles (cuenta "inventario", ej. Rosalía) ---- */
 var IVLOC={prep:"Bodega de preparación",cl:"Bodega de cleaners",dep:"Departamentos",suc:"Sucio por enviar",lav:"Lavandería"},IVE={l:"Lavado",s:"Sucio"},
 IVT=[["fp","Funda de plumón"],["fap","Funda de almohada de plumón"],["sb","Sábana bajera"],["se","Sábana encimera"],["fa","Funda de almohada (de sábanas)"],["pc","Piecera"],["pl","Plumón"],["pr","Protector de colchón"],["tc","Toalla de cuerpo"],["tr","Toalla de rostro"],["pd","Piso de ducha"],["pk","Paño de cocina"]],IVSZ={tc:1,tr:1,pd:1,pk:1},IVG=[["Ropa de cama",["fp","fap","sb","se","fa","pc","pl","pr"]],["Baño",["tc","tr","pd"]],["Cocina",["pk"]]],
-IVZ={k:"King",d:"2 plazas"},IVMARCAS=["Palermo","Cannon","Alanis","Rosen","Mainstays"],ivDoc=null,ivId=null,ivT=0;
+IVZ={k:"King",d:"2 plazas"},IVMARCAS=["Palermo","Cannon","Alanis","Rosen","Mainstays","Fabrics"],ivDoc=null,ivId=null,ivT=0;
 function isInv(){return role==="inventario"}
 function subInv(){db.collection("articulos").onSnapshot(function(s){st.art=(s.docs[0]&&(s.docs[0].data()||{}).items)||[];again()},fail);
 db.collection("conteos").onSnapshot(function(s){st.cnt={};s.docs.forEach(function(d){st.cnt[d.id]=d.data()||{}});again()},fail)}
