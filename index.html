@@ -226,7 +226,7 @@ if(navigator.webdriver){s.parentNode.removeChild(s);return}var rm=window.matchMe
   <details class="surface vw-res" id="rdet" open><summary id="rdsum">Reservas</summary><div class="inner">
     <p class="meta" style="margin:0 0 10px">Se leen de los calendarios de Airbnb y Booking. Cada salida crea sola la limpieza del departamento.</p>
     <div id="rsum"></div>
-    <div class="footer-buttons" style="margin:14px 0"><button type="button" class="btn btn-primary" id="rsy" data-action="res_sync">Sincronizar ahora</button><button type="button" class="btn" data-action="res_gen">Crear limpiezas</button></div>
+    <div class="footer-buttons" style="margin:14px 0"><button type="button" class="btn" data-action="res_gen">Crear limpiezas</button></div>
     <div id="rrng" class="chips"></div><h3 class="rh" id="rrh" style="margin-top:12px"></h3><div id="ragenda"></div>
     <details class="dd" style="margin-top:16px"><summary>Calendarios (enlaces iCal)</summary><div class="ddp" id="rcal"></div></details>
   </div></details>
@@ -1030,12 +1030,13 @@ return'<div class="rday"><div class="rdh">'+dn[d.getDay()]+" "+d.getDate()+"/"+(
 return'<div class="rrow"><span class="rt '+e.t+'">'+(e.t==="out"?"Salida":"Llegada")+"</span><b>"+esc(e.x.unit)+"</b>"+(tur?'<span class="rtur">⚡ recambio mismo día</span>':"")+"</div>"}).join("")+"</div>"}).join(""):'<p class="meta">'+(Object.keys(st.resv).length?"No hay salidas ni llegadas en este período.":"Aún no hay reservas. Pega los enlaces iCal abajo y toca Sincronizar.")+"</p>";
 var fo=document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#rcal");if(fo)return;
 $("rcal").innerHTML=units.map(function(u,i){var rv=st.resv[u]||{},ic=st.ical[u]||{};
-return'<div class="rcal"><label for="ic'+i+'"><b>'+esc(u)+'</b></label><textarea id="ic'+i+'" rows="2" data-u="'+esc(u)+'" placeholder="Enlace iCal de Airbnb (y de Booking, uno por línea)">'+esc(ic.url||"")+'</textarea><div class="meta">'+(ic.url?(rv.ts?(rv.ok===false?"⚠ "+esc(rv.err||"error")+" · ":"✓ ")+"Sincronizado "+ago(rv.ts)+" · "+(rv.items||[]).filter(function(x){return x.k==="res"}).length+" reservas":"Sin sincronizar aún"):"Sin calendario conectado")+"</div></div>"}).join("")+(units.length?'<button type="button" class="btn" data-action="res_save" style="margin-top:6px">Guardar enlaces</button>':'<p class="meta">Primero agrega los departamentos en Propiedades.</p>');
+return'<div class="rcal"><label for="ic'+i+'"><b>'+esc(u)+'</b></label><textarea id="ic'+i+'" rows="3" data-u="'+esc(u)+'" placeholder="Enlace iCal de Airbnb (y de Booking, uno por línea)">'+esc(ic.url||"")+'</textarea><div class="meta">'+(ic.url?(rv.ts?(rv.ok===false?"⚠ "+esc(rv.err||"error")+" · ":"✓ ")+"Sincronizado "+ago(rv.ts)+" · "+(rv.items||[]).filter(function(x){return x.k==="res"}).length+" reservas":"Sin sincronizar aún"):"Sin calendario conectado")+"</div></div>"}).join("")+(units.length?'<div class="footer-buttons" style="margin-top:6px"><button type="button" class="btn" data-action="res_save">Guardar enlaces</button><button type="button" class="btn btn-primary" id="rsy" data-action="res_sync">'+(syncing?"Sincronizando…":"Sincronizar ahora")+'</button></div>':'<p class="meta">Primero agrega los departamentos en Propiedades.</p>');
 var sb2=$("rsy");if(sb2&&!syncing)sb2.textContent="Sincronizar ahora"}
+function icSave(){var n=0;document.querySelectorAll("#rcal textarea[data-u]").forEach(function(t){var u=t.dataset.u,v=t.value.trim().replace(/\s*\n\s*/g,"\n"),cur=(st.ical[u]||{}).url||"";if(v===cur)return;n++;if(v)put("ical",u,{url:v});else rm("ical",u)});return n}
 function resAction(a,b){var id=b&&b.dataset?b.dataset.id:"";
-if(a==="res_save"){var n=0;document.querySelectorAll("#rcal textarea[data-u]").forEach(function(t){var u=t.dataset.u,v=t.value.trim().replace(/\s*\n\s*/g,"\n"),cur=(st.ical[u]||{}).url||"";if(v===cur)return;n++;if(v)put("ical",u,{url:v});else rm("ical",u)});toast(n?"Enlaces guardados. Toca «Sincronizar ahora».":"No hay cambios.");return}
+if(a==="res_save"){var n=icSave();toast(n?"Enlaces guardados. Toca «Sincronizar ahora», al lado.":"No hay cambios.");return}
 if(a==="res_rng"){resRng=id;renderRes();return}
-if(a==="res_sync"){syncIcal(true);return}
+if(a==="res_sync"){var ns=icSave();if(ns){toast("Guardando enlaces y sincronizando…");var bb=$("rsy");if(bb)bb.textContent="Sincronizando…";setTimeout(function(){syncIcal(true)},1500)}else syncIcal(true);return}
 if(a==="res_gen"){genLimp(false);return}
 if(a==="res_rm"){if(armed==="rr"+id){armed=null;rm("limpiezas",id);toast("Limpieza quitada.")}else{armed="rr"+id;renderRes()}return}}
 /* ================= Mantención ================= */
@@ -1282,7 +1283,7 @@ if(a==="pv_done"){var y=st.pv[id];if(!y)return;var c=JSON.parse(JSON.stringify(y
 if(a==="pv_tix"){var z=st.pv[id];if(!z)return;var u=z.u||"General";put("tickets","pvt"+Date.now()+Math.random().toString(36).slice(2,4),{unit:u,t:"Preventiva: "+z.t,d:z.u?"":"Aplica a todos los departamentos",prio:"media",est:"abierto",bloq:false,ts:iso(),por:myWho(),origen:"preventiva"});toast("Ticket creado en Mantención.");return}
 if(a==="pv_del"){if(armed==="pv"+id){armed=null;rm("preventivas",id);toast("Tarea eliminada.")}else{armed="pv"+id;renderPv()}return}}
 /* ---------- Respaldo ---------- */
-var VERSION="107",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
+var VERSION="108",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
 function bkOld(){var l=lsGet("mooria_backup_last",0);return!l||Date.now()-l>30*864e5}
 function bkDl(txt,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},800)}
 function doBackup(){if(!db||!admin)return;toast("Preparando respaldo…");
