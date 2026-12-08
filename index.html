@@ -831,6 +831,7 @@ var LSH={cen:"Central",prep:"Armado",rev:"Limpia rev.",cl:"Operativa",dep:"Depto
 var MT={compra:{t:"Compra o ingreso a bodega central",a:"cen"},arm:{t:"Pasar de bodega central a bodega de armado",de:"cen",a:"prep"},cl:{t:"Pasar de bodega de armado a bodega operativa",de:"prep",a:"cl"},dep:{t:"Reponer en departamentos",de:"cl",a:"dep"},suc:{t:"Ropa sucia de deptos → bodega operativa",de:"dep",a:"suc"},rcen:{t:"Ropa limpia revisada → bodega central",de:"rev",a:"cen"},rprep:{t:"Ropa limpia → bodega de armado (para verificar kits)",de:"rev",a:"prep"},kver:{t:"Kits textiles verificados (de lavandería)"},pcen:{t:"Piezas de armado → bodega central",de:"prep",a:"cen"},ing:{t:"Stock agregado (sin compra)"},sal:{t:"Salida de stock"},kenv:{t:"Kits enviados a bodega operativa",de:"prep",a:"kcam"},kok:{t:"Kits confirmados en bodega operativa",de:"kcam",a:"cl"},armado:{t:"Armar kits (en bodega de armado)"},baja:{t:"Baja (pérdida o daño)"},cortesia:{t:"Cortesía entregada a huésped",de:"prep"},conteo:{t:"Conteo físico (ajustar a lo contado)"}};
 var gRec=null,editingA=null,bodSig="",hubN={bod:0};
 function artDef(){return[{id:"a1",n:"Sábana bajera king",t:"textil"},{id:"a2",n:"Sábana superior king",t:"textil"},{id:"a3",n:"Funda de almohada",t:"textil"},{id:"a4",n:"Cubreplumón king",t:"textil"},{id:"a5",n:"Cubrecolchón",t:"textil"},{id:"a6",n:"Toalla de cuerpo",t:"textil"},{id:"a7",n:"Toalla de rostro",t:"textil"},{id:"a8",n:"Toalla de piso",t:"textil"},{id:"a9",n:"Paño de cocina",t:"textil"}]}
+function KIDX(){var A=artList();if(KIDX.a===A)return KIDX.m;var m={};A.forEach(function(x){if(x.t==="kit")m[x.id]=x});KIDX.a=A;KIDX.m=m;return m}
 function artBase(){return st.art&&st.art.length?st.art:artDef()}
 var MKC={b:null,k:"",v:null};
 function marcasOn(){return(((st.plan||{}).marcas||{}).l)||[]}
@@ -853,7 +854,7 @@ function bodUI(){return admin||isBod()||isLav()}
 function myWho(){return myName||(admin?"Administrador":role)}
 function fts(t){var d=new Date(t);return d.getDate()+" "+MES[d.getMonth()].slice(0,3).toLowerCase()+" "+hm(t)}
 function bodStock(){var bal={por:{}},ev=[],a;Object.keys(LOC).forEach(function(k){bal[k]={}});
-function add(l,x,q){if(!l)return;if(!bal[l])bal[l]={};bal[l][x]=(bal[l][x]||0)+q}
+function add(l,x,q){if(!l)return;if(!bal[l])bal[l]={};if(l==="dep"&&q>0){var kk=KIDX()[x];if(kk&&kk.rec&&Object.keys(kk.rec).length){for(var y in kk.rec)bal.dep[y]=(bal.dep[y]||0)+kk.rec[y]*q;return}}bal[l][x]=(bal[l][x]||0)+q}
 var CC=curCirc;Object.keys(st.movs).forEach(function(id){var m=st.movs[id];if((m.c||"c1")!==CC&&m.c2!==CC)return;ev.push({ts:m.ts||"",k:"m",m:m})});
 Object.keys(st.guias).forEach(function(id){var g=st.guias[id];if((g.c||"c1")!==CC)return;ev.push({ts:g.ts||"",k:"s",g:g});if(g.rec)ev.push({ts:g.rec.ts||"",k:"r",g:g});else if(g.dir==="ida")for(a in g.l)add("por",a,g.l[a])});
 ev.sort(function(x,y){return x.ts<y.ts?-1:x.ts>y.ts?1:0});
@@ -1281,7 +1282,8 @@ functions:{invoke:function(){var d=new Date(),f=function(k){return dkey(new Date
 storage:{from:function(){return{upload:function(){return Promise.resolve({data:{},error:null})},createSignedUrl:function(){return Promise.resolve({data:{signedUrl:"data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs="},error:null})},remove:function(l){return Promise.resolve({data:l,error:null})}}}},
 channel:function(){var ch={on:function(){return ch},subscribe:function(){return ch}};return ch}}}
 function startDemo(){DEMO=true;sb=demoClient();document.body.classList.add("demo");enter()}
-function repoList(){var bal=bodStock(),o=[];artList().forEach(function(x){if(x.t==="kit")return;var h=bal.cen[x.id]||0;if(x.m>0&&h<x.m)o.push({n:x.n,h:h,c:h,m:x.m,mv:0,q:x.m-h})});return o}
+function cenQty(x,bal){var h=(bal.cen||{})[x.id]||0;if(marcasOn().length&&isJuego(x))artList().forEach(function(v){if(v.vb===x.id)h+=(bal.cen||{})[v.id]||0});return h}
+function repoList(){var bal=bodStock(),o=[];artList().forEach(function(x){if(x.t==="kit"||x.vv)return;var h=cenQty(x,bal);if(x.m>0&&h<x.m)o.push({n:x.n,h:h,c:h,m:x.m,mv:0,q:x.m-h})});return o}
 function buyList(){return repoList().filter(function(x){return x.q>0})}
 /* ---------- Mantención preventiva ---------- */
 var editingPv=null;
@@ -1312,7 +1314,7 @@ if(a==="pv_done"){var y=st.pv[id];if(!y)return;var c=JSON.parse(JSON.stringify(y
 if(a==="pv_tix"){var z=st.pv[id];if(!z)return;var u=z.u||"General";put("tickets","pvt"+Date.now()+Math.random().toString(36).slice(2,4),{unit:u,t:"Preventiva: "+z.t,d:z.u?"":"Aplica a todos los departamentos",prio:"media",est:"abierto",bloq:false,ts:iso(),por:myWho(),origen:"preventiva"});toast("Ticket creado en Mantención.");return}
 if(a==="pv_del"){if(armed==="pv"+id){armed=null;rm("preventivas",id);toast("Tarea eliminada.")}else{armed="pv"+id;renderPv()}return}}
 /* ---------- Respaldo ---------- */
-var VERSION="140",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
+var VERSION="142",BKCOLS=["deptos","limpiezas","asignaciones","cleaners","estados","ejecuciones","protocolo","inventarios","articulos","movs","guias","tickets","reservas","ical","preventivas","danos","cierres","propietarios","tipos","inspecciones","beneficiarios","olvidados","incidentes","llaves","bloqueos","cortesias","estacionamientos","estac_uso"];
 function bkOld(){var l=lsGet("mooria_backup_last",0);return!l||Date.now()-l>30*864e5}
 function bkDl(txt,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},800)}
 function doBackup(){if(!db||!admin)return;toast("Preparando respaldo…");
@@ -2265,7 +2267,7 @@ IVT=[["fp","Funda de plumón"],["fap","Funda de almohada de plumón"],["sb","Sá
 IVZ={k:"King",d:"2 plazas"},IVMARCAS=["Palermo","Cannon","Alanis","Rosen","Mainstays","Fabrics"],ivDoc=null,ivId=null,ivT=0;
 function isInv(){return role==="inventario"}
 var ivTab="kits";
-function subInv(){db.collection("carro").onSnapshot(function(s){st.carro={};s.docs.forEach(function(d){st.carro[d.id]=d.data()||{}});again()},function(){});db.collection("movs").onSnapshot(function(s){st.movs={};s.docs.forEach(function(d){st.movs[d.id]=d.data()||{}});again()},fail);
+function subInv(){db.collection("ejecuciones").onSnapshot(function(s){st.ejec={};s.docs.forEach(function(d){st.ejec[d.id]=d.data()||{}});again()},function(){});db.collection("carro").onSnapshot(function(s){st.carro={};s.docs.forEach(function(d){st.carro[d.id]=d.data()||{}});again()},function(){});db.collection("movs").onSnapshot(function(s){st.movs={};s.docs.forEach(function(d){st.movs[d.id]=d.data()||{}});again()},fail);
 db.collection("limpiezas").onSnapshot(function(s){dataReady=true;st.records=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});again()},fail);
 db.collection("planes").onSnapshot(function(s){st.plan={};s.docs.forEach(function(d){st.plan[d.id]=d.data()||{}});again()},fail);
 db.collection("estados").onSnapshot(function(s){st.est={};s.docs.forEach(function(d){st.est[d.id]=(d.data()||{}).estado||""});again()},fail);
@@ -2341,7 +2343,8 @@ var IVKW={fp:[["cubreplumon","cubre plumon","funda de plumon","funda plumon","fu
 function ivGuess(t,z){var kw=IVKW[t]||[[],[]],best=null,bs=0;texList().forEach(function(a){var n=ivNorm(a.n);if(!kw[0].some(function(w){return n.indexOf(w)>=0})||kw[1].some(function(w){return n.indexOf(w)>=0}))return;var isK=/king/.test(n),is2=/2 ?plazas|2p\b|dos plazas|matrimonial/.test(n),sc=1;if(z!=="u"&&(z==="k"?is2:isK))return;if(z==="k"?isK:is2)sc=2;if(sc>bs){bs=sc;best=a.id}});return best||""}
 function texList(){return artList().filter(function(a){return a.t==="textil"})}
 function ivMap(){return(st.cnt._map||{}).m||{}}
-function ivArt(x){if(x.t){var m=ivMap(),z=ivZ(x),k=x.t+"|"+z;return m[k]!=null?m[k]:ivGuess(x.t,z)}return x.a||""}
+function ivArt(x){var a=ivArt0(x);if(a&&x.m&&marcasOn().length){var b=artBase().filter(function(y){return y.id===a})[0],M=marcasOn().filter(function(mm){return mm.toLowerCase()===String(x.m).trim().toLowerCase()})[0];if(b&&isJuego(b)&&M)return a+"~"+mkSlug(M)}return a}
+function ivArt0(x){if(x.t){var m=ivMap(),z=ivZ(x),k=x.t+"|"+z;return m[k]!=null?m[k]:ivGuess(x.t,z)}return x.a||""}
 function ivLines(c,e){var l={},sk=[];(c.items||[]).forEach(function(x){if(ivSt(x)!==e||!(+x.q))return;var a=ivArt(x);if(!a){sk.push(cntRowName(x));return}l[a]=(l[a]||0)+(+x.q)});return{l:l,sk:sk}}
 function ivSucTxt(c){var R={};(c.items||[]).forEach(function(x){if(ivSt(x)!=="s"||!(+x.q))return;var k=cntRowName(x)+(x.m?" ("+x.m+")":"");R[k]=(R[k]||0)+(+x.q)});var ks=Object.keys(R);var inc=(c.items||[]).filter(function(x){return ivSt(x)==="s"&&ivHasInc(x)});return"🧺 SUCIAS PARA LAVANDERÍA\n📅 "+fdate(c.f).toUpperCase()+" · "+cntLoc(c)+"\n\n"+ks.map(function(k){return"• "+R[k]+" × "+k}).join("\n")+"\n\nTotal: "+cntTot(c,"s")+" piezas"+(inc.length?"\n\n⚠ OJO:\n"+inc.map(function(x){return"• "+cntRowName(x)+(x.m?" ("+x.m+")":"")+": "+[x.inc,x.nt].filter(Boolean).join(" — ")}).join("\n"):"")}
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-ivm")!=null&&admin){var m=JSON.parse(JSON.stringify(ivMap()));m[t.getAttribute("data-ivm")]=t.value;put("conteos","_map",{m:m});toast("Vínculo guardado.")}},true);
@@ -2494,7 +2497,7 @@ function paqTxt(p){if(p.txt)return p.txt;return Object.keys(p.k||{}).filter(func
 function paqActive(){return st.records.filter(function(r){return r.paq&&(r.paq.st==="armado"||r.paq.st==="op")})}
 function paqFree(bal){var fa={},fo={};artList().forEach(function(x){if(x.t!=="kit")return;fa[x.id]=Math.max(0,bal.prep[x.id]||0)});opsCfg().forEach(function(o){fo[o.id]={};artList().forEach(function(x){if(x.t==="kit")fo[o.id][x.id]=Math.max(0,(bal[o.id]||{})[x.id]||0)})});
 paqActive().forEach(function(r){var p=r.paq;Object.keys(p.k||{}).forEach(function(k){var bs=bagSt(p,kidKind(k,p));if(bs==="armado")fa[k]=(fa[k]||0)-p.k[k];else if(bs==="op"&&fo[p.op])fo[p.op][k]=(fo[p.op][k]||0)-p.k[k]})});return{a:fa,o:fo}}
-function cajaMan(op,n,kd){var c=(((st.plan||{}).cajas||{})[op]||{});if(kd)return!!(c[kd+n]||c[n]);return!!(c[n]||c["t"+n]||c["a"+n])}
+function cajaMan(op,n,kd){return false;var c=(((st.plan||{}).cajas||{})[op]||{});if(kd)return!!(c[kd+n]||c[n]);return!!(c[n]||c["t"+n]||c["a"+n])}
 function kidKind(id,p){var k=artList().filter(function(x){return x.id===id})[0];if(k)return kitKind(k)==="textil"?"t":"a";return/amen/i.test(id)?"a":"t"}
 function bagK(p,kd){var o={};Object.keys(p.k||{}).forEach(function(id){if(p.k[id]>0&&kidKind(id,p)===kd)o[id]=p.k[id]});return o}
 function bagSt(p,kd){if(!Object.keys(bagK(p,kd)).length)return"none";if(p.st==="usado")return"usado";if(p.b&&p.b[kd])return p.b[kd];return p.st}
@@ -2510,7 +2513,7 @@ function paqAuto(){if(!(admin||isInv())||paqBusy||!dataReady)return;paqBusy=true
 /* liberar paquetes de limpiezas canceladas */
 st.records.forEach(function(r){if(r.paq&&(r.paq.st==="armado"||r.paq.st==="op")&&estOf(r)==="cancelada")paqSet(r,null)});
 /* entregar: limpieza terminada -> kits al depto (solo admin lee ejecuciones) */
-if(admin)st.records.forEach(function(r){var p=r.paq;if(!p||(p.st!=="armado"&&p.st!=="op")||paqDel[r.id])return;var e=ej(r.id);if(!e||!e.fin)return;paqDel[r.id]=1;
+if(admin||isInv())st.records.forEach(function(r){var p=r.paq;if(!p||(p.st!=="armado"&&p.st!=="op")||paqDel[r.id])return;var e=ej(r.id);if(!e||!e.fin)return;paqDel[r.id]=1;
 ["t","a"].forEach(function(kd){var lc=bagLoc(p,kd);if(!lc)return;put("movs","m"+Date.now().toString(36)+kd+Math.random().toString(36).slice(2,4),{ts:e.fin,tipo:"dep",por:e.por||"cleaner",de:lc,a:"dep",l:bagK(p,kd),u:r.unit,paq:p.n,nota:"Kit "+p.n+" ("+(kd==="t"?"textil":"amenities")+") puesto en la limpieza del "+fdate(r.date)})});var q=JSON.parse(JSON.stringify(p));q.st="usado";q.fin=e.fin;paqSet(r,q)});
 /* necesidades por depto para la cuenta de inventario */
 if(admin&&(st.carro||{})._rec)carroPub();
@@ -2575,24 +2578,24 @@ else{var op=carroOp&&opById(carroOp)?carroOp:(O[0]||{}).id;h+='<p class="meta" s
 h+='<details class="dd pmore" data-os="crec"'+(openObs.crec?" open":"")+'><summary>Contenido del carro</summary><div class="ddp"><p class="meta" style="margin-top:0">Cuántas unidades de cada producto lleva un carro completo. Deja 0 en lo que no lleva.</p>'+(carroIns().length?'<div class="cenlist">'+carroIns().map(function(x){return'<div class="crow"><span><b>'+esc(x.n)+'</b></span><input type="number" inputmode="numeric" min="0" step="1" value="'+(C.rec[x.id]||0)+'" data-crr="'+esc(x.id)+'" aria-label="Cantidad"></div>'}).join("")+'</div><button type="button" class="btn btn-outline cengo" data-action="pq_crsave">Guardar contenido del carro</button>':'<p class="meta">No hay insumos creados. Agrégalos en Bodega central → Insumos → Agregar stock.</p>')+"</div></details>";
 return h}
 var pqSee={};
-function pqSema(on,r,op,n,kd){var lb=on?"Usado":"Disponible",am=pqArm===(r?r.id:"")+kd+n;return'<button type="button" class="pqsem'+(on?" occ":"")+(am?" arm":"")+'" data-action="pq_sw" data-op="'+esc(op||"")+'" data-n="'+(n||"")+'" data-kd="'+(kd||"t")+'"'+(r?' data-id="'+esc(r.id)+'"':"")+' aria-label="'+lb+', toca para cambiar"><i><s></s></i><em>'+lb+"</em></button>"}
+function pqSema(on,r,op,n,kd){var lb=on?"Disponible":"Usado",am=pqArm===(r?r.id:"")+kd+n;return'<button type="button" class="pqsem'+(on?"":" occ")+(am?" arm":"")+'" data-action="pq_sw" data-op="'+esc(op||"")+'" data-n="'+(n||"")+'" data-kd="'+(kd||"t")+'"'+(r?' data-id="'+esc(r.id)+'"':"")+' aria-label="'+lb+', toca para cambiar"><i><s></s></i><em>'+lb+"</em></button>"}
 function pqBag(p,kd){var A=artList(),bk=bagK(p,kd),out=[];Object.keys(bk).forEach(function(id){var q=bk[id];var k=A.filter(function(x){return x.id===id})[0];
 var r=k?kitRec(k):{},it=Object.keys(r).filter(function(a){return r[a]>0}).map(function(a){return"<li>"+(r[a]*q)+" "+esc(artName(a).toLowerCase())+"</li>"}).join("");
 out.push("<p><b>"+q+" × "+esc(k?k.n:artName(id))+"</b></p>"+(it?"<ul>"+it+"</ul>":""))});return out.join("")||'<p class="meta">Vacía.</p>'}
-function boxSt(S,op,n,kd){var r=S.used[n];if(!r)return{r:null,on:cajaMan(op,n,kd),man:cajaMan(op,n,kd),bs:""};var bs=bagSt(r.paq,kd);return{r:r,on:bs==="op",man:false,bs:bs}}
-function renderOpKits(op,kd){kd=kd||"t";var KN=kd==="t"?"textil":"amenities",L=kd==="t"?"T":"A",S=paqSlots(op),key=op+kd,sel=pqSee[key],h='<p class="cenq">Cajas de '+KN+'</p><p class="meta" style="margin:-2px 2px 8px">Cada número es una estadía: la caja '+L+'1 va con la '+(kd==="t"?"A":"T")+'1 de la otra pestaña. Toca una caja para ver lo que lleva; toca el marcador para cambiarlo.</p><div class="pqgrid">';
+function boxSt(S,op,n,kd){var r=S.used[n];if(!r)return{r:null,on:cajaMan(op,n,kd),man:cajaMan(op,n,kd),bs:""};var bs=bagSt(r.paq,kd);if(bs!=="none"&&(ej(r.id)||{}).fin)bs="usado";return{r:r,on:bs==="op",man:false,bs:bs}}
+function renderOpKits(op,kd){kd=kd||"t";var KN=kd==="t"?"textil":"amenities",L=kd==="t"?"T":"A",S=paqSlots(op),key=op+kd,sel=pqSee[key],h='<p class="cenq">Cajas de '+KN+'</p><p class="meta" style="margin:-2px 2px 8px">Cada número es una estadía: la caja '+L+'1 va con la '+(kd==="t"?"A":"T")+'1 de la otra pestaña. Verde: caja llena, lista para usar. Rojo: caja vacía o devuelta. Toca una caja para ver lo que lleva.</p><div class="pqgrid">';
 for(var n=1;n<=S.cap;n++){var x=boxSt(S,op,n,kd),r=x.r,cls=r?(x.on?"ok":x.bs==="armado"?"go":"free"):(x.man?"man":"free"),sub;
 if(!r)sub=x.man?"<span>Marcada a mano</span><small>La app no asigna kits aquí</small>":"<span>Caja vacía</span>";
 else if(x.bs==="none")sub=pqInfo(r,kd)+"<small>Este kit no lleva bolsa "+KN+"</small>";
-else sub=pqInfo(r,kd)+"<small>"+(x.bs==="op"?"En la caja":x.bs==="usado"?"Ya se usó":"Asignado · por llegar desde armado")+"</small>";
+else sub=pqInfo(r,kd)+"<small>"+(x.bs==="op"?"Lista en la caja":x.bs==="usado"?"Usada · caja devuelta":"Asignado · por llegar desde armado")+"</small>";
 h+='<div role="button" tabindex="0" class="pqs '+cls+(sel===n?" sel":"")+'" data-action="pq_see" data-op="'+esc(op)+'" data-kd="'+kd+'" data-n="'+n+'"><div class="pqtop"><b>Kit '+n+' <small class="pqbl">'+L+n+"</small></b>"+pqSema(x.on,r,op,n,kd)+"</div>"+sub+"</div>"}
 h+="</div>";
 if(sel&&sel<=S.cap){var y=boxSt(S,op,sel,kd),r2=y.r;h+='<div class="pqdet"><div class="pqtop"><b>Kit '+sel+" · caja "+L+sel+"</b>"+pqSema(y.on,r2,op,sel,kd)+"</div>";
-if(!r2)h+=y.man?'<p class="meta">Marcada como usada a mano: la app no asigna kits a este número mientras esté en rojo. Toca el marcador para dejarla disponible.</p>':'<p class="meta">Caja vacía: marcador en verde (disponible). Cuando llegue el próximo kit armado, la app lo asigna aquí. Si la caja está usada con otra cosa, toca el marcador para pasarla a rojo (usado).</p>';
+if(!r2)h+='<p class="meta">Caja vacía: marcador en rojo. Cuando la app asigne aquí el próximo kit y Rosalía lo deje en la caja, pasa a verde.</p>';
 else{var ot=kd==="t"?"a":"t",obs=bagSt(r2.paq,ot),OL=(ot==="t"?"T":"A")+sel;
-h+="<p><b>"+esc(r2.unit)+" · "+esc(fdate(r2.date))+"</b><br><small>"+(y.bs==="op"?"Está en la caja: marcador en rojo (usado). Cuando la cleaner se la lleve, toca el marcador para dejarla en verde (disponible).":y.bs==="armado"?"Asignada, todavía no llega desde armado. Cuando la dejes en la caja, toca el marcador para pasarla a rojo (usado).":y.bs==="usado"?"Esta bolsa ya se usó.":"Este kit no lleva bolsa de "+KN+".")+"</small></p>"+
+h+="<p><b>"+esc(r2.unit)+" · "+esc(fdate(r2.date))+"</b><br><small>"+(y.bs==="op"?"Lista en la caja: marcador en verde. Cuando la cleaner cierre la limpieza, pasa solo a rojo.":y.bs==="armado"?"Asignada, todavía no llega desde armado: marcador en rojo. Cuando Rosalía la deje en la caja, toca el marcador para pasarlo a verde.":y.bs==="usado"?"Ya se usó: la caja quedó vacía (rojo).":"Este kit no lleva bolsa de "+KN+".")+"</small></p>"+
 '<div class="pqbag"><h4>Bolsa '+L+sel+" · "+KN+"</h4>"+pqBag(r2.paq,kd)+"</div>"+
-(obs!=="none"?'<p class="meta" style="margin-top:8px">La caja '+OL+" ("+(ot==="t"?"textil":"amenities")+"): "+(obs==="op"?"en la caja":obs==="usado"?"ya se usó":"por llegar")+".</p>":"")}
+(obs!=="none"?'<p class="meta" style="margin-top:8px">La caja '+OL+" ("+(ot==="t"?"textil":"amenities")+"): "+(obs==="op"?"lista en la caja":obs==="usado"?"ya se usó":"por llegar")+".</p>":"")}
 h+='<button type="button" class="text-button" data-action="pq_see" data-op="'+esc(op)+'" data-kd="'+kd+'" data-n="'+sel+'">Cerrar</button></div>'}
 return h}
 function pqInfo(r,kd){var bk=bagK(r.paq,kd),A=artList(),cn=(st.asg||{})[r.id]||"",hr=r.hora||(st.units[r.unit]||{}).hora||"";
@@ -2604,15 +2607,15 @@ return'<h3 class="cenh3">Bodegas operativas</h3><p class="meta">Una por edificio
 '<p class="cenq">Cada depto en su bodega</p><div class="cenlist">'+us.map(function(u){var cur=opOf(u);return'<div class="cenit"><div><b>'+esc(u)+'</b></div><select data-opu="'+esc(u)+'">'+O.map(function(o,i){return'<option value="'+i+'"'+(o.id===cur?" selected":"")+">"+esc(o.n)+"</option>"}).join("")+"</select></div>"}).join("")+'</div><button type="button" class="btn btn-primary cengo" data-action="pq_opsave">Guardar</button>'}
 function paqAction(a,b){
 if(a==="pq_sw"){var op=b.dataset.op,n=+b.dataset.n,kd=b.dataset.kd||"t",KN=kd==="t"?"textil":"amenities",r=b.dataset.id?recById(b.dataset.id):null;
-if(!r||!r.paq){var v=!cajaMan(op,n,kd);cajaSet(op,kd+n,v);pqArm="";renderBodScr(true);if(!v)setTimeout(function(){paqAuto();again();try{renderBodScr(true)}catch(e){}},300);toast(v?"Caja "+(kd==="t"?"T":"A")+n+" marcada como usada. La app no asignará kits al número "+n+".":"Caja "+(kd==="t"?"T":"A")+n+" disponible.",2800);return true}
+if(!r||!r.paq){toast("Caja vacía: queda en rojo. Pasa a verde cuando la app le asigne un kit y Rosalía lo deje aquí.",3500);return true}
 var p=r.paq,bs=bagSt(p,kd),bk=bagK(p,kd),q;
 if(bs==="none"){toast("El Kit "+p.n+" no lleva bolsa de "+KN+".");return true}
-if(bs==="usado"){toast("Esta bolsa ya se usó. La caja queda disponible cuando se use la otra bolsa del Kit "+p.n+".",3500);return true}
+if(bs==="usado"){toast("Esta bolsa ya se usó (rojo). El número "+p.n+" se libera cuando se use también la otra bolsa.",3500);return true}
 if(bs==="armado"){pqArm="";put("movs","m"+Date.now().toString(36)+kd,{ts:iso(),tipo:"kop",por:myWho(),de:"prep",a:p.op,l:bk,nota:"Kit "+p.n+" ("+KN+") en "+((opById(p.op)||{}).n||p.op)});q=JSON.parse(JSON.stringify(p));q.b=q.b||{};q.b[kd]="op";paqRe(q);if(q.st==="op")q.lleg=iso();paqSet(r,q);
-setTimeout(function(){again();try{renderBodScr(true)}catch(e){}},200);toast("Bolsa "+(kd==="t"?"T":"A")+p.n+" en la caja.",2500);renderBodScr(true);return true}
-if(bs==="op"){var ak=r.id+kd+n;if(pqArm!==ak){pqArm=ak;renderBodScr(true);toast("¿La cleaner ya se llevó la bolsa "+(kd==="t"?"T":"A")+p.n+"? Toca otra vez el marcador para dejarla disponible.",4500);setTimeout(function(){if(pqArm===ak){pqArm="";try{renderBodScr(true)}catch(e){}}},6000);return true}
+setTimeout(function(){again();try{renderBodScr(true)}catch(e){}},200);toast("Bolsa "+(kd==="t"?"T":"A")+p.n+" lista en la caja: verde.",2500);renderBodScr(true);return true}
+if(bs==="op"){var ak=r.id+kd+n;if(pqArm!==ak){pqArm=ak;renderBodScr(true);toast("¿La bolsa "+(kd==="t"?"T":"A")+p.n+" ya se usó? Toca otra vez el marcador para pasarla a rojo.",4500);setTimeout(function(){if(pqArm===ak){pqArm="";try{renderBodScr(true)}catch(e){}}},6000);return true}
 pqArm="";put("movs","m"+Date.now().toString(36)+kd+Math.random().toString(36).slice(2,4),{ts:iso(),tipo:"dep",por:myWho(),de:p.op,a:"dep",l:bk,u:r.unit,paq:p.n,nota:"Kit "+p.n+" ("+KN+") retirado de la caja (marcado a mano)"});q=JSON.parse(JSON.stringify(p));q.b=q.b||{};q.b[kd]="usado";paqRe(q);if(q.st==="usado"){q.fin=iso();q.man=1;paqDel[r.id]=1;if(cajaMan(p.op,p.n))cajaSet(p.op,"t"+p.n,false)}paqSet(r,q);
-setTimeout(function(){paqAuto();again();try{renderBodScr(true)}catch(e){}},300);toast(q.st==="usado"?"Kit "+p.n+" disponible. La app asigna ahí la próxima estadía.":"Bolsa "+(kd==="t"?"T":"A")+p.n+" disponible.",3500);renderBodScr(true);return true}
+setTimeout(function(){paqAuto();again();try{renderBodScr(true)}catch(e){}},300);toast(q.st==="usado"?"Kit "+p.n+" usado: caja en rojo. La app asigna ahí la próxima estadía.":"Bolsa "+(kd==="t"?"T":"A")+p.n+" usada: en rojo.",3500);renderBodScr(true);return true}
 return true}
 if(a==="pq_see"){var n=+b.dataset.n,ky=b.dataset.op+(b.dataset.kd||"t");pqSee[ky]=pqSee[ky]===n?0:n;renderBodScr(true);return true}
 if(a==="pq_tab"){pqMode=b.dataset.p==="llevar"||b.dataset.p==="carro"?b.dataset.p:"";again();renderBodScr&&renderBodScr(true);return true}
@@ -2626,6 +2629,7 @@ if(a==="pq_crsave"){var it=[];Array.prototype.forEach.call(document.querySelecto
 if(a==="pq_crep"||a==="pq_carm"){var op2=b.dataset.op;curCirc=circOf(op2);var bal=bodStock(),l={},err="";
 Array.prototype.forEach.call(document.querySelectorAll(a==="pq_crep"?"[data-crp]":"[data-cra]"),function(i){var at=a==="pq_crep"?i.getAttribute("data-crp").split("|"):[op2,i.getAttribute("data-cra")];if(at[0]!==op2)return;var q=parseInt(i.value,10)||0;if(q<=0)return;if(q>(bal.cen[at[1]]||0)&&!err)err="En la central no hay suficiente «"+artName(at[1])+"» (hay "+Math.max(0,bal.cen[at[1]]||0)+").";l[at[1]]=q});
 if(err){toast(err,4500);return true}if(!Object.keys(l).length){toast("Escribe al menos una cantidad.");return true}
+if(a==="pq_crep"){var z={};Object.keys(l).forEach(function(k){z[k]=0});put("movs","m"+Date.now().toString(36)+"z",{ts:new Date(Date.now()-1000).toISOString(),tipo:"conteo",auto:1,por:myWho(),loc:op2,l:z,nota:"Agotado en el carro (avisado por la cleaner)"})}
 put("movs","m"+Date.now().toString(36)+"c",{ts:iso(),tipo:"inop",por:myWho(),de:"cen",a:op2,l:l,nota:(a==="pq_crep"?"Reposición del carro":"Carro armado")+" · "+carroOpN(op2)});
 var F3=carroCfg().falta[op2]||{};Object.keys(l).forEach(function(k){if(F3[k])rm("carro",F3[k].id)});
 toast((a==="pq_crep"?"Repuesto":"Carro armado")+": quedó en "+carroOpN(op2)+".",3500);setTimeout(function(){again();try{renderBodScr(true)}catch(e){}},200);return true}
@@ -2659,7 +2663,7 @@ return false}
 /* ---- Historial de conteos ---- */
 function cntDays(){return+((st.plan||{}).cfg_conteo||{}).d||30}
 function cntLocs(loc){return loc==="cen"?["cen","suc","rev"]:[loc]}
-function cntList(loc){var Ls=cntLocs(loc),CC=curCirc;return Object.keys(st.movs).map(function(k){var m=st.movs[k];return m.tipo==="conteo"&&Ls.indexOf(m.loc)>=0&&(m.c||"c1")===CC?m:null}).filter(Boolean).sort(function(x,y){return(y.ts||"")<(x.ts||"")?-1:1})}
+function cntList(loc){var Ls=cntLocs(loc),CC=curCirc;return Object.keys(st.movs).map(function(k){var m=st.movs[k];return m.tipo==="conteo"&&!m.auto&&Ls.indexOf(m.loc)>=0&&(m.c||"c1")===CC?m:null}).filter(Boolean).sort(function(x,y){return(y.ts||"")<(x.ts||"")?-1:1})}
 function cntAge(loc){var L=cntList(loc);if(!L.length)return null;return Math.floor((Date.now()-new Date(L[0].ts).getTime())/864e5)}
 function cntBadge(loc){var d=cntAge(loc),lim=cntDays();if(d==null)return'<p class="cntb late">⚠ Esta bodega nunca se ha contado. '+(loc==="prep"?"Cuenta los kits en «Más opciones → Contar kits».":"Toca «Contar» para la primera revisión.")+'</p>';
 return'<p class="cntb'+(d>lim?" late":"")+'">'+(d>lim?"⚠ Hace "+d+" días que no se cuenta (el aviso es cada "+lim+" días)":"🗓 Último conteo: "+(d===0?"hoy":d===1?"ayer":"hace "+d+" días"))+"</p>"}
@@ -2786,7 +2790,7 @@ SP='<h3 class="cenh3">Bodega de armado</h3><p class="meta" style="margin-top:0">
 if(isOp(loc)&&!cenM&&cenTab==="ins")SP='<h3 class="cenh3">'+esc(B.n)+'</h3><p class="meta" style="margin-top:0">'+esc(B.d)+".</p>"+tabH(cenTab)+renderCarroOp(loc);
 if(isOp(loc)&&!cenM&&(cenTab==="kit"||cenTab==="kita"))SP='<h3 class="cenh3">'+esc(B.n)+'</h3><p class="meta" style="margin-top:0">'+esc(B.d)+".</p>"+cntBadge(loc)+tabH(cenTab)+renderOpKits(loc,cenTab==="kita"?"a":"t")+'<button type="button" class="text-button" data-action="cen_mode" data-m="load" style="margin-top:12px">Contar kits en esta bodega</button>'+cntHist(loc);
 if(cenM==="kpt")SP=renderKpt();
-if(SP!==null){h2+=SP}else if(!cenM){var tc=0,tn=0,lowN=0;L.forEach(function(x){tc+=Math.max(0,bal[SL][x.id]||0);if(nxt)tn+=Math.max(0,(bal[nxt]||{})[x.id]||0);if(x.m>0&&(bal.cen[x.id]||0)<x.m)lowN++});
+if(SP!==null){h2+=SP}else if(!cenM){var tc=0,tn=0,lowN=0;L.forEach(function(x){tc+=Math.max(0,bal[SL][x.id]||0);if(nxt)tn+=Math.max(0,(bal[nxt]||{})[x.id]||0);if(x.m>0&&!x.vv&&cenQty(x,bal)<x.m)lowN++});
 h2+='<h3 class="cenh3">'+B.n+'</h3><p class="meta" style="margin-top:0">'+B.d+".</p>"+cntBadge(loc)+tabH(cenTab);
 var TX={suc:"Ropa sucia que traen de los deptos. Desde aquí la retira la lavandería.",rev:"Ropa que volvió de la lavandería. Revísala y pásala al stock de la central.",kit:"Kits listos. La app los asigna sola a las próximas limpiezas y la cleaner ve cuál llevar.",ins:"Insumos de limpieza del carro de las cleaners."};if((loc==="cen"&&(cenTab==="suc"||cenTab==="rev")||isOp(loc))&&TX[cenTab])h2+='<p class="meta" style="margin:-4px 2px 10px">'+TX[cenTab]+"</p>";if(loc==="cl"&&cenTab==="kit")h2+=clKitExtra()+renderAsg();
 h2+='<div class="cenkpi"><div><b>'+tc+"</b><span>"+TL[cenTab]+" aquí</span></div>"+(loc==="cen"&&!MV?"<div><b>"+lowN+"</b><span>bajo el mínimo</span></div>":"<div><b>"+tn+"</b><span>en "+(nxt==="lav"?"la lavandería":(LOC[nxt]||"").toLowerCase())+"</span></div>")+"</div>";
